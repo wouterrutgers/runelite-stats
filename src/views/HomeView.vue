@@ -70,24 +70,42 @@ const trend = computed(() =>
     </header>
     <DataState :loading="loading" :error="error" @retry="reload">
       <template v-if="data">
-        <section class="metrics-grid four" aria-label="Plugin Hub totals">
-          <MetricCard label="Active installs" :value="number(data.totalInstalls)" accent />
-          <MetricCard label="Listed plugins" :value="number(data.pluginCount)" />
-          <MetricCard
-            label="7 day install change"
-            :value="
-              data.growth7d === null
-                ? 'Not available'
-                : `${data.growth7d > 0 ? '+' : ''}${number(data.growth7d)}`
-            "
-          />
-          <MetricCard label="Plugins added in 30 days" :value="number(data.hub.added30d)" />
-        </section>
-        <p v-if="data.growth7d === null" class="history-note">
-          Install history starts {{ date(data.historyStartedAt) }}. A 7d comparison is not available
-          yet.
-          <RouterLink to="/about">About the data</RouterLink>
-        </p>
+        <div class="overview-summary">
+          <div class="overview-totals">
+            <section class="metrics-grid" aria-label="Plugin Hub totals">
+              <MetricCard label="Active installs" :value="number(data.totalInstalls)" accent />
+              <MetricCard
+                label="7 day install change"
+                :value="
+                  data.growth7d === null
+                    ? 'Not available'
+                    : `${data.growth7d > 0 ? '+' : ''}${number(data.growth7d)}`
+                "
+                :class="{ positive: data.growth7d > 0, negative: data.growth7d < 0 }"
+              />
+              <MetricCard label="Listed plugins" :value="number(data.pluginCount)" />
+              <MetricCard label="Plugins added in 30 days" :value="number(data.hub.added30d)" />
+            </section>
+            <p v-if="data.growth7d === null" class="history-note">
+              Install history starts {{ date(data.historyStartedAt) }}. A 7d comparison is not
+              available yet.
+              <RouterLink to="/about">About the data</RouterLink>
+            </p>
+          </div>
+          <section class="overview-trend" aria-labelledby="overview-trend-title">
+            <div class="section-heading">
+              <h2 id="overview-trend-title">Install history</h2>
+              <DateRanges v-model="range" :options="['7d', '30d', '6m', '1y', 'All']" />
+            </div>
+            <TimeChart
+              :rows="trend"
+              :series="[{ key: 'total', label: 'Active installs' }]"
+              label="Total active Plugin Hub installs"
+              compact
+              hide-summary
+            />
+          </section>
+        </div>
 
         <div class="dashboard-grid">
           <section class="panel">
@@ -122,19 +140,6 @@ const trend = computed(() =>
             <PluginList :plugins="data.fastest" metric="percentage" />
           </section>
         </div>
-
-        <section class="panel detail-bottom">
-          <div class="section-heading">
-            <h2>Total active installs</h2>
-            <DateRanges v-model="range" :options="['7d', '30d', '6m', '1y', 'All']" />
-          </div>
-          <TimeChart
-            :rows="trend"
-            :series="[{ key: 'total', label: 'Active installs' }]"
-            label="Total active Plugin Hub installs"
-            hide-summary
-          />
-        </section>
       </template>
     </DataState>
   </div>

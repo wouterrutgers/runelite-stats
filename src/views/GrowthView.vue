@@ -75,6 +75,7 @@ const comparisonAvailable = computed(
             v-if="comparisonAvailable"
             :plugins="ranked"
             :period="ranking === 'new' ? '' : period"
+            :rank-by-percentage="ranking === 'fastest'"
             default-sort="rank"
           />
           <div v-else class="data-state" role="status">

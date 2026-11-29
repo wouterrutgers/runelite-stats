@@ -7,6 +7,7 @@ const props = defineProps({
   plugins: { type: Array, required: true },
   period: { type: String, default: '' },
   defaultSort: { type: String, default: 'installs' },
+  rankByPercentage: Boolean,
 })
 const identifier = useId()
 const pageSize = 30
@@ -24,18 +25,25 @@ const searchable = computed(() =>
       .toLocaleLowerCase(),
   })),
 )
-const columns = computed(() => [
-  { key: 'name', label: 'Plugin' },
-  { key: 'installs', label: 'Active installs' },
-  ...(props.period
-    ? [
-        { key: props.period, label: `${props.period} change` },
-        { key: 'percentage', label: `${props.period} growth` },
-      ]
-    : ['24h', '7d', '30d'].map((period) => ({ key: period, label: `${period} change` }))),
-  { key: 'createdAt', label: 'Released' },
-  { key: 'lastUpdatedAt', label: 'Updated' },
-])
+const dataColumns = computed(function () {
+  const installs = { key: 'installs', label: 'Active installs' }
+  const change = { key: props.period, label: `${props.period} change` }
+  const growth = { key: 'percentage', label: `${props.period} growth` }
+  const rankedColumns = props.rankByPercentage
+    ? [growth, installs, change]
+    : [change, installs, growth]
+  return [
+    ...(props.period
+      ? rankedColumns
+      : [
+          installs,
+          ...['24h', '7d', '30d'].map((period) => ({ key: period, label: `${period} change` })),
+        ]),
+    { key: 'createdAt', label: 'Released' },
+    { key: 'lastUpdatedAt', label: 'Updated' },
+  ]
+})
+const columns = computed(() => [{ key: 'name', label: 'Plugin' }, ...dataColumns.value])
 const { search, sort, descending, requestedPage, table, sortBy, changePage } = useTableState(
   props.defaultSort,
   () => columns.value.map((column) => column.key),
@@ -140,16 +148,23 @@ const visible = computed(() =>
                 </div>
               </div>
             </th>
-            <td class="numeric">{{ number(plugin.installs) }}</td>
-            <template v-if="period"
-              ><td><GrowthValue :growth="plugin.growth[period]" /></td>
-              <td><GrowthValue :growth="plugin.growth[period]" percent /></td></template
-            ><template v-else
-              ><td v-for="growthPeriod in ['24h', '7d', '30d']" :key="growthPeriod">
-                <GrowthValue :growth="plugin.growth[growthPeriod]" /></td
-            ></template>
-            <td class="date-cell">{{ date(plugin.createdAt) }}</td>
-            <td class="date-cell">{{ date(plugin.lastUpdatedAt) }}</td>
+            <template v-for="column in dataColumns" :key="column.key">
+              <td v-if="column.key === 'installs'" :class="{ numeric: plugin.installs !== null }">
+                {{ number(plugin.installs) }}
+              </td>
+              <td
+                v-else-if="column.key === 'createdAt' || column.key === 'lastUpdatedAt'"
+                class="date-cell"
+              >
+                {{ date(plugin[column.key]) }}
+              </td>
+              <td v-else>
+                <GrowthValue
+                  :growth="plugin.growth[column.key === 'percentage' ? period : column.key]"
+                  :percent="column.key === 'percentage'"
+                />
+              </td>
+            </template>
           </tr>
         </tbody>
       </table>
