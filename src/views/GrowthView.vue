@@ -79,10 +79,10 @@ const comparisonAvailable = computed(
             default-sort="rank"
           />
           <div v-else class="data-state" role="status">
-            <h2>Not enough install history</h2>
+            <h2>No matching install observation</h2>
             <p>
-              This comparison is not available yet. Install history starts
-              {{ date(data[1].historyStartedAt) }}. Choose a shorter period.
+              No historical observation is available for this comparison. Install history starts
+              {{ date(data[1].historyStartedAt) }}. Try another period.
             </p>
           </div>
         </section>
@@ -95,10 +95,11 @@ const comparisonAvailable = computed(
             {{ data[1].thresholds.percentageBaseline }} baseline installs.
           </p>
           <p>
-            Comparisons use the last valid observation at or before the selected time, allowing up
-            to five minutes of variation in collection timing. A new plugin or a zero baseline is
-            labelled New. Older plugins without a historical baseline remain unranked until enough
-            history exists.
+            The 24h comparison uses the matching six hour UTC collection slot, and longer periods
+            use the matching UTC day. Comparisons use the last valid observation at or before the
+            selected time, allowing up to five minutes of variation in collection timing. A new
+            plugin or a zero baseline is labelled New. Older plugins without a matching observation
+            remain unranked.
           </p>
           <p>
             New &amp; rising shows plugins published in the last

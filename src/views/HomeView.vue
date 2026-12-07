@@ -87,8 +87,8 @@ const trend = computed(() =>
               <MetricCard label="Plugins added in 30 days" :value="number(data.hub.added30d)" />
             </section>
             <p v-if="data.growth7d === null" class="history-note">
-              Install history starts {{ date(data.historyStartedAt) }}. A 7d comparison is not
-              available yet.
+              No install observation is available for the 7d comparison. Install history starts
+              {{ date(data.historyStartedAt) }}.
               <RouterLink to="/about">About the data</RouterLink>
             </p>
           </div>

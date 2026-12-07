@@ -61,6 +61,17 @@ const markerPlugin = {
     context.restore()
   },
 }
+function pointRadii(key) {
+  if (props.rows.length < 3) return 4
+  if (props.dateKey !== 'timestamp') return 0
+  return props.rows.map((row, index) =>
+    (row[key] ?? null) !== null &&
+    (props.rows[index - 1]?.[key] ?? null) === null &&
+    (props.rows[index + 1]?.[key] ?? null) === null
+      ? 4
+      : 0,
+  )
+}
 function draw() {
   chart?.destroy()
   if (!canvas.value || !props.rows.length) return
@@ -79,7 +90,8 @@ function draw() {
         borderColor: series.color || colors[position % colors.length],
         backgroundColor: `${series.color || colors[position % colors.length]}13`,
         borderWidth: 2,
-        pointRadius: props.rows.length < 3 ? 4 : 0,
+        pointRadius: pointRadii(series.key),
+        clip: props.dateKey === 'timestamp' ? 5 : undefined,
         pointHitRadius: 12,
         pointHoverRadius: 4,
         fill: props.series.length === 1,
@@ -219,7 +231,7 @@ onBeforeUnmount(() => chart?.destroy())
         </caption>
         <thead>
           <tr>
-            <th scope="col">{{ dateKey === 'weekEndedAt' ? 'Week' : 'Observed at (UTC)' }}</th>
+            <th scope="col">{{ dateKey === 'weekEndedAt' ? 'Week' : 'Time (UTC)' }}</th>
             <th v-for="seriesItem in series" :key="seriesItem.key" scope="col">
               {{ seriesItem.label }}
             </th>
@@ -235,7 +247,13 @@ onBeforeUnmount(() => chart?.destroy())
               }}
             </th>
             <td v-for="seriesItem in series" :key="seriesItem.key" class="numeric">
-              {{ unit === 'hours' ? duration(row[seriesItem.key]) : number(row[seriesItem.key]) }}
+              {{
+                row.missing
+                  ? 'No observation'
+                  : unit === 'hours'
+                    ? duration(row[seriesItem.key])
+                    : number(row[seriesItem.key])
+              }}
             </td>
           </tr>
         </tbody>

@@ -1,5 +1,6 @@
 import {
   DAY,
+  SIX_HOURS,
   COMPARISON_TOLERANCE,
   PERIODS,
   RANKING_THRESHOLDS,
@@ -72,9 +73,9 @@ export function addDailySnapshot(history, snapshot) {
 }
 
 export function addRecentSnapshot(recent, snapshot) {
-  const slot = Math.floor(Date.parse(snapshot.timestamp) / (6 * 3_600_000))
+  const slot = Math.floor(Date.parse(snapshot.timestamp) / SIX_HOURS)
   const snapshots = [
-    ...recent.filter((row) => Math.floor(Date.parse(row.timestamp) / (6 * 3_600_000)) !== slot),
+    ...recent.filter((row) => Math.floor(Date.parse(row.timestamp) / SIX_HOURS) !== slot),
     snapshot,
   ].sort((left, right) => left.timestamp.localeCompare(right.timestamp))
   return snapshots.filter(
@@ -84,13 +85,23 @@ export function addRecentSnapshot(recent, snapshot) {
   )
 }
 
+export function comparisonSnapshot(snapshots, now, days, available = () => true) {
+  const target = Date.parse(now) - days * DAY
+  const cadence = days === 1 ? SIX_HOURS : DAY
+  const start = Math.floor(target / cadence) * cadence
+  return snapshots.findLast((row) => {
+    const time = Date.parse(snapshotTime(row))
+    return time >= start && time <= target + COMPARISON_TOLERANCE && available(row)
+  })
+}
+
 export function growthForPlugin(plugin, position, snapshots, now, days) {
   const target = Date.parse(now) - days * DAY
-  const baseline = snapshots.findLast(
-    (row) =>
-      Date.parse(snapshotTime(row)) <= target + COMPARISON_TOLERANCE &&
-      row.counts[position] !== null &&
-      row.counts[position] !== undefined,
+  const baseline = comparisonSnapshot(
+    snapshots,
+    now,
+    days,
+    (row) => row.counts[position] !== null && row.counts[position] !== undefined,
   )
   const result = {
     current: plugin.installs,

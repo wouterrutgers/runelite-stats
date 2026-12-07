@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import {
   DAY,
-  COMPARISON_TOLERANCE,
+  SIX_HOURS,
   PERIODS,
   RANKING_THRESHOLDS,
   quantile,
@@ -9,7 +9,7 @@ import {
   weekStart,
 } from './config.js'
 import { classifyPullRequest, pluginFileChanges } from './github.js'
-import { pluginGrowth, rankPlugins } from './installs.js'
+import { comparisonSnapshot, pluginGrowth, rankPlugins } from './installs.js'
 
 export function normalizeAuthors(original) {
   const authors = original
@@ -247,6 +247,27 @@ export function combinedGrowth(plugins, period) {
   }
 }
 
+function historyWithGaps(rows, interval, recentFrom = Infinity) {
+  const result = []
+  for (const row of rows) {
+    if (result.length) {
+      const previous = Date.parse(snapshotTime(result.at(-1)))
+      const current = Date.parse(snapshotTime(row))
+      // Only the retained recent portion has six hour resolution.
+      const cadence = previous >= recentFrom ? SIX_HOURS : interval
+      for (
+        let slot = Math.floor(previous / cadence) + 1;
+        slot < Math.floor(current / cadence);
+        slot++
+      ) {
+        result.push({ timestamp: new Date(slot * cadence).toISOString(), missing: true })
+      }
+    }
+    result.push(row)
+  }
+  return result
+}
+
 export function buildDatasets(source) {
   const now = source.current.syncedAt || source.prState.syncedAt || new Date().toISOString()
   const hub = aggregateHub(
@@ -258,6 +279,8 @@ export function buildDatasets(source) {
   const snapshots = [...source.history, ...source.recent].sort(
     (left, right) => Date.parse(snapshotTime(left)) - Date.parse(snapshotTime(right)),
   )
+  const dailyHistory = historyWithGaps(source.history, DAY)
+  const recentHistory = historyWithGaps(source.recent, SIX_HOURS)
   const positions = new Map(source.index.map((identifier, position) => [identifier, position]))
   const sourcePlugins = new Map(
     source.current.plugins.map((plugin) => [plugin.internalName, plugin]),
@@ -388,9 +411,7 @@ export function buildDatasets(source) {
     ).values(),
   ]
   const totalInstalls = plugins.reduce((sum, plugin) => sum + (plugin.installs || 0), 0)
-  const baseline = totalHistory.findLast(
-    (row) => Date.parse(row.timestamp) <= Date.parse(now) - 7 * DAY + COMPARISON_TOLERANCE,
-  )
+  const baseline = comparisonSnapshot(totalHistory, now, 7)
   const active = plugins
     .filter((plugin) => plugin.current && plugin.activity.updates90d > 0)
     .sort((left, right) => right.activity.updates90d - left.activity.updates90d)
@@ -430,7 +451,11 @@ export function buildDatasets(source) {
       .filter((plugin) => plugin.inManifest && plugin.createdAt)
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
       .slice(0, 5),
-    totalHistory,
+    totalHistory: historyWithGaps(
+      totalHistory,
+      DAY,
+      source.recent.length ? Date.parse(snapshotTime(source.recent[0])) : Infinity,
+    ).map((row) => ({ ...row, total: row.total ?? null })),
     weekly: hub.weekly.slice(-12),
   }
   const files = new Map([
@@ -496,14 +521,15 @@ export function buildDatasets(source) {
     function points(rows) {
       return rows.map((row) => ({
         timestamp: snapshotTime(row),
-        count: row.counts[position] ?? null,
+        count: row.counts?.[position] ?? null,
+        ...(row.missing ? { missing: true } : {}),
       }))
     }
     files.set(`plugin/${plugin.internalName}.json`, {
       ...plugin,
       syncedAt: source.current.syncedAt,
       githubComplete: hub.complete,
-      history: { recent: points(source.recent), daily: points(source.history) },
+      history: { recent: points(recentHistory), daily: points(dailyHistory) },
       development: {
         ...(hub.byPlugin.get(plugin.internalName) || emptyActivity()),
         recent: (hub.byPlugin.get(plugin.internalName)?.recent || []).slice(0, 30),

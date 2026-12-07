@@ -138,8 +138,8 @@ const markers = computed(
                 ? 'Observations every six hours.'
                 : 'First successful observation of each UTC day.'
             }}
-            Blue markers show recent merged changes listed below. Missing observations are not zero
-            installs.
+            Blue markers show recent merged changes listed below. Gaps indicate missing
+            observations, not zero installs.
           </p>
         </section>
         <div class="dashboard-grid detail-bottom">
