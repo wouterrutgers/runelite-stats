@@ -1,7 +1,14 @@
 import path from 'node:path'
+import os from 'node:os'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { atomicJson, readJson, ROOT } from './storage.js'
 import { DAY, PLUGIN_PATH, requireValue } from './config.js'
 import { fetchChecked } from './runelite.js'
+
+const execute = promisify(execFile)
+const FILE_LIMIT = 3000
 
 export function normalizePullRequest(record) {
   requireValue(
@@ -93,7 +100,7 @@ export const PULL_REQUEST_QUERY = `query($cursor: String, $order: IssueOrder!) {
       totalCount
       pageInfo { hasNextPage endCursor }
       nodes {
-        number title state createdAt closedAt mergedAt updatedAt changedFiles
+        number title state createdAt closedAt mergedAt updatedAt changedFiles additions deletions baseRefOid headRefOid
         author { login }
         files(first: 100) { totalCount pageInfo { hasNextPage endCursor } nodes { path additions deletions changeType } }
       }
@@ -116,7 +123,79 @@ async function graphql(query, variables, token) {
   return body.data
 }
 
-export async function completePullRequestFiles(record, fetchNext) {
+async function readPullRequestDiff(diff) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'plugin-hub-diff-'))
+  try {
+    const filename = path.join(directory, 'changes.diff')
+    await writeFile(filename, diff)
+    const { stdout } = await execute('git', ['apply', '--numstat', '-z', filename], {
+      cwd: directory,
+      maxBuffer: 16 * 1024 * 1024,
+    })
+    const types = []
+    for (const line of diff.split('\n')) {
+      if (line.startsWith('diff --git ')) types.push('MODIFIED')
+      else if (line.startsWith('new file mode ')) types[types.length - 1] = 'ADDED'
+      else if (line.startsWith('deleted file mode ')) types[types.length - 1] = 'DELETED'
+      else if (line.startsWith('rename from ')) types[types.length - 1] = 'RENAMED'
+      else if (line.startsWith('copy from ')) types[types.length - 1] = 'COPIED'
+    }
+    const stats = stdout.split('\0').slice(0, -1)
+    requireValue(
+      stats.length === types.length,
+      'Git diff line statistics do not match changed files',
+    )
+    return stats.map((stat, index) => {
+      const match = stat.match(/^(\d+|-)\t(\d+|-)\t([\s\S]+)$/)
+      requireValue(match, 'Unexpected Git diff line statistics')
+      const [, additions, deletions, filename] = match
+      return {
+        path: filename,
+        additions: additions === '-' ? 0 : Number(additions),
+        deletions: deletions === '-' ? 0 : Number(deletions),
+        changeType: types[index],
+      }
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+}
+
+async function fetchLargePullRequestFiles(record, token) {
+  const response = await fetchChecked(
+    `https://github.com/runelite/plugin-hub/pull/${record.number}.diff`,
+  )
+  const files = await readPullRequestDiff(await response.text())
+  const data = await graphql(
+    `
+      query ($number: Int!) {
+        repository(owner: "runelite", name: "plugin-hub") {
+          pullRequest(number: $number) {
+            updatedAt
+            changedFiles
+            additions
+            deletions
+            baseRefOid
+            headRefOid
+          }
+        }
+      }
+    `,
+    { number: record.number },
+    token,
+  )
+  const latest = data.repository.pullRequest
+  requireValue(
+    latest &&
+      ['updatedAt', 'changedFiles', 'additions', 'deletions', 'baseRefOid', 'headRefOid'].every(
+        (field) => latest[field] === record[field],
+      ),
+    `PR #${record.number} changed while fetching its diff; retry the sync`,
+  )
+  return files
+}
+
+export async function completePullRequestFiles(record, fetchNext, fetchLargeFiles) {
   while (record.files.pageInfo.hasNextPage) {
     const cursor = record.files.pageInfo.endCursor
     requireValue(cursor, `PR #${record.number} files are missing a cursor`)
@@ -125,6 +204,8 @@ export async function completePullRequestFiles(record, fetchNext) {
       next &&
         next.updatedAt === record.updatedAt &&
         next.changedFiles === record.changedFiles &&
+        next.baseRefOid === record.baseRefOid &&
+        next.headRefOid === record.headRefOid &&
         next.files.totalCount === record.files.totalCount,
       `PR #${record.number} changed during file pagination; retry the sync`,
     )
@@ -143,6 +224,23 @@ export async function completePullRequestFiles(record, fetchNext) {
       record.files.nodes.length,
     `PR #${record.number} has duplicate file change records`,
   )
+  if (record.files.totalCount === FILE_LIMIT && record.files.nodes.length === FILE_LIMIT) {
+    // GitHub caps this connection at 3000 file records. Verify the raw PR diff against the capped response.
+    const files = await fetchLargeFiles(record)
+    const byChange = new Map(files.map((file) => [`${file.path}:${file.changeType}`, file]))
+    requireValue(
+      byChange.size === files.length &&
+        new Set(files.map((file) => file.path)).size === record.changedFiles &&
+        files.reduce((total, file) => total + file.additions, 0) === record.additions &&
+        files.reduce((total, file) => total + file.deletions, 0) === record.deletions &&
+        record.files.nodes.every((file) => {
+          const match = byChange.get(`${file.path}:${file.changeType}`)
+          return match && match.additions === file.additions && match.deletions === file.deletions
+        }),
+      `PR #${record.number} Git diff does not match GitHub changed file data. Sync state has not advanced.`,
+    )
+    record = { ...record, files: { ...record.files, totalCount: files.length, nodes: files } }
+  }
   normalizePullRequest(record)
   return record
 }
@@ -169,6 +267,8 @@ export async function githubPage(cursor, full, token) {
                 pullRequest(number: $number) {
                   updatedAt
                   changedFiles
+                  baseRefOid
+                  headRefOid
                   files(first: 100, after: $after) {
                     totalCount
                     pageInfo {
@@ -191,6 +291,7 @@ export async function githubPage(cursor, full, token) {
         )
         return extra.repository.pullRequest
       },
+      (record) => fetchLargePullRequestFiles(record, token),
     )
   }
   return { ...page, rateLimit: data.rateLimit }
