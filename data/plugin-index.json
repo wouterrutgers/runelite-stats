@@ -3540,5 +3540,12 @@
   "monster-log",
   "warriors-guild-loadout",
   "wyrmscraig-golem-afk",
-  "cluepath"
+  "cluepath",
+  "bank-ledger",
+  "bank-tag-layout-columns",
+  "centered-interfaces",
+  "nex-dry-rate-tracker",
+  "osrs-master",
+  "seed-vault-keeper",
+  "slayer-advisor"
 ]
