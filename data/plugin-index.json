@@ -3554,5 +3554,11 @@
   "kc-alerts",
   "npc-examine-popup",
   "anti-dragon-shield-notify",
-  "mlm-goals"
+  "mlm-goals",
+  "inventory-animations",
+  "ironman-companion",
+  "loot-display",
+  "photo-mode",
+  "sanguine-clan",
+  "sanguinesti-rockslide-reminder"
 ]
