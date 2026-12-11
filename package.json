@@ -3,17 +3,18 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "packageManager": "pnpm@12.16.1",
   "engines": {
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "npm run aggregate && vite",
-    "build": "npm run aggregate && vite build && vite build --ssr src/render.js --outDir .cache/prerender && node scripts/prerender.js",
+    "dev": "pnpm aggregate && vite",
+    "build": "pnpm aggregate && vite build && vite build --ssr src/render.js --outDir .cache/prerender && node scripts/prerender.js",
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "node --test",
     "format": "prettier --write .",
-    "check": "npm run lint && npm test && npm run validate && npm run build",
+    "check": "pnpm lint && pnpm test && pnpm validate && pnpm build",
     "sync": "node scripts/sync.js",
     "sync:runelite": "node scripts/sync-runelite.js",
     "sync:github": "node scripts/sync-github.js",
