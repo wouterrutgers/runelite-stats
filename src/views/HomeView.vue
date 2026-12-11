@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useDataset } from '../composables/useDataset.js'
-import { number, date, relativeTime, timestamp, withinRange } from '../utils/format.js'
+import { number, relativeTime, timestamp, withinRange } from '../utils/format.js'
 import DataState from '../components/DataState.vue'
 import MetricCard from '../components/MetricCard.vue'
 import PluginList from '../components/PluginList.vue'
@@ -70,74 +70,101 @@ const trend = computed(() =>
     </header>
     <DataState :loading="loading" :error="error" @retry="reload">
       <template v-if="data">
-        <div class="overview-summary">
-          <div class="overview-totals">
-            <section class="metrics-grid" aria-label="Plugin Hub totals">
-              <MetricCard label="Active installs" :value="number(data.totalInstalls)" accent />
-              <MetricCard
-                label="7 day install change"
-                :value="
-                  data.growth7d === null
-                    ? 'Not available'
-                    : `${data.growth7d > 0 ? '+' : ''}${number(data.growth7d)}`
-                "
-                :class="{ positive: data.growth7d > 0, negative: data.growth7d < 0 }"
+        <div class="overview-highlights">
+          <div class="overview-summary">
+            <div class="overview-totals">
+              <section class="metrics-grid" aria-label="Plugin Hub totals">
+                <MetricCard
+                  label="Active installs"
+                  :value="number(data.totalInstalls)"
+                  note="Each plugin a player installs counts separately."
+                  accent
+                />
+                <MetricCard
+                  label="7 day install change"
+                  :value="
+                    data.growth7d === null
+                      ? 'Not available'
+                      : `${data.growth7d > 0 ? '+' : ''}${number(data.growth7d)}`
+                  "
+                  :class="{ positive: data.growth7d > 0, negative: data.growth7d < 0 }"
+                />
+                <MetricCard label="Listed plugins" :value="number(data.pluginCount)" />
+                <MetricCard label="Plugins added in 30 days" :value="number(data.hub.added30d)" />
+              </section>
+              <p v-if="data.growth7d === null" class="history-note">
+                Weekly growth totals and rankings need an install count from 7 days ago.
+                <RouterLink
+                  v-for="period in data.growthPeriods"
+                  :key="period"
+                  :to="{ name: 'growth', query: { period } }"
+                  >View {{ period }} growth</RouterLink
+                >
+                <RouterLink to="/about">About the data</RouterLink>
+              </p>
+            </div>
+            <section class="overview-trend" aria-labelledby="overview-trend-title">
+              <div class="section-heading">
+                <h2 id="overview-trend-title">Install history</h2>
+                <DateRanges v-model="range" :options="['7d', '30d', '6m', '1y', 'All']" />
+              </div>
+              <TimeChart
+                :rows="trend"
+                :series="[{ key: 'total', label: 'Active installs' }]"
+                label="Total active Plugin Hub installs"
+                compact
+                hide-summary
               />
-              <MetricCard label="Listed plugins" :value="number(data.pluginCount)" />
-              <MetricCard label="Plugins added in 30 days" :value="number(data.hub.added30d)" />
+              <p v-if="trend.some((row) => row.missing)" class="panel-note">
+                Gaps in the line show when no install counts were recorded.
+              </p>
             </section>
-            <p v-if="data.growth7d === null" class="history-note">
-              No install observation is available for the 7d comparison. Install history starts
-              {{ date(data.historyStartedAt) }}.
-              <RouterLink to="/about">About the data</RouterLink>
-            </p>
           </div>
-          <section class="overview-trend" aria-labelledby="overview-trend-title">
-            <div class="section-heading">
-              <h2 id="overview-trend-title">Install history</h2>
-              <DateRanges v-model="range" :options="['7d', '30d', '6m', '1y', 'All']" />
-            </div>
-            <TimeChart
-              :rows="trend"
-              :series="[{ key: 'total', label: 'Active installs' }]"
-              label="Total active Plugin Hub installs"
-              compact
-              hide-summary
-            />
-          </section>
+
+          <div class="dashboard-grid">
+            <section class="panel overview-popular">
+              <div class="section-heading">
+                <h2>Most installed</h2>
+                <RouterLink class="text-link" to="/plugins">Plugin directory</RouterLink>
+              </div>
+              <PluginList :plugins="data.popular" />
+            </section>
+            <section class="panel">
+              <div class="section-heading">
+                <h2>New plugins</h2>
+                <RouterLink
+                  class="text-link"
+                  :to="{ name: 'plugins', query: { sort: 'createdAt' } }"
+                  >All new plugins</RouterLink
+                >
+              </div>
+              <PluginList :plugins="data.newest" show-date />
+            </section>
+          </div>
         </div>
 
-        <div class="dashboard-grid">
-          <section class="panel">
-            <div class="section-heading">
-              <h2>Most installed</h2>
-              <RouterLink class="text-link" to="/plugins">Plugin directory</RouterLink>
-            </div>
-            <PluginList :plugins="data.popular" />
-          </section>
-          <section class="panel">
-            <div class="section-heading">
-              <h2>New plugins</h2>
-              <RouterLink class="text-link" to="/growth">Growth rankings</RouterLink>
-            </div>
-            <PluginList :plugins="data.newest" show-date />
-          </section>
-        </div>
-
-        <div class="two-grid detail-bottom">
+        <div v-if="data.growth7d !== null" class="two-grid detail-bottom">
           <section class="panel">
             <div class="section-heading">
               <h2>Biggest growth in the past 7 days</h2>
               <RouterLink class="text-link" to="/growth">All growth rankings</RouterLink>
             </div>
-            <PluginList :plugins="data.biggest" metric="growth" />
+            <PluginList
+              :plugins="data.biggest"
+              metric="growth"
+              empty-message="No plugins gained installs in the past 7 days."
+            />
           </section>
           <section class="panel">
             <div class="section-heading">
               <h2>Fastest growing plugins in the past 7 days</h2>
               <span class="section-note">By percentage gain</span>
             </div>
-            <PluginList :plugins="data.fastest" metric="percentage" />
+            <PluginList
+              :plugins="data.fastest"
+              metric="percentage"
+              empty-message="No plugins qualified for the percentage ranking."
+            />
           </section>
         </div>
       </template>

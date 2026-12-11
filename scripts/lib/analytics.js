@@ -438,6 +438,9 @@ export function buildDatasets(source) {
     pluginCount: plugins.filter((plugin) => plugin.inManifest).length,
     developerCount: developers.length,
     growth7d: baseline ? totalInstalls - baseline.total : null,
+    growthPeriods: Object.keys(growth.periods).filter(
+      (period) => growth.periods[period].biggest.length > 0,
+    ),
     hub: hub.stats,
     githubComplete: hub.complete,
     biggest: growth.periods['7d'].biggest

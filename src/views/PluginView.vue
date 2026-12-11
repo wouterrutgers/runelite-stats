@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useDataset } from '../composables/useDataset.js'
 import { number, date, timestamp, withinRange } from '../utils/format.js'
 import DataState from '../components/DataState.vue'
@@ -12,8 +12,23 @@ import ActivityList from '../components/ActivityList.vue'
 import { updatePageMetadata } from '../seo.js'
 const { data, error, loading, reload } = useDataset()
 const range = ref('30d')
+const route = useRoute()
+const router = useRouter()
+const listLabels = {
+  home: 'Overview',
+  plugins: 'Plugin directory',
+  growth: 'Growth rankings',
+  developer: 'Developer profile',
+  hub: 'Hub activity',
+}
+const previousList = computed(() => {
+  const { current, back } = router.options.history.state
+  if (route.fullPath !== current || !back) return null
+  const previous = router.resolve(back)
+  const label = listLabels[previous.name]
+  return label ? { href: previous.href, label } : null
+})
 if (!import.meta.env.SSR) {
-  const route = useRoute()
   watch(
     data,
     function (plugin) {
@@ -36,7 +51,14 @@ const markers = computed(
 </script>
 <template>
   <div class="page">
-    <RouterLink class="breadcrumb" to="/plugins">← Plugin directory</RouterLink
+    <a
+      v-if="previousList"
+      class="breadcrumb"
+      :href="previousList.href"
+      @click.left.exact.prevent="router.back()"
+      >← {{ previousList.label }}</a
+    >
+    <RouterLink v-else class="breadcrumb" to="/plugins">← Plugin directory</RouterLink
     ><DataState :loading="loading" :error="error" @retry="reload"
       ><template v-if="data"
         ><header class="plugin-heading">

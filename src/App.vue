@@ -1,14 +1,33 @@
 <script setup>
-import { ref, watch, nextTick } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 const route = useRoute()
 const main = ref(null)
+const navigation = ref(null)
+let navigationObserver
+
+function revealActiveLink() {
+  const active = navigation.value?.querySelector('.is-active')
+  if (!active) return
+  const link = active.getBoundingClientRect()
+  const bounds = navigation.value.getBoundingClientRect()
+  if (link.left < bounds.left) navigation.value.scrollLeft += link.left - bounds.left
+  else if (link.right > bounds.right) navigation.value.scrollLeft += link.right - bounds.right
+}
+
+onMounted(() => {
+  navigationObserver = new ResizeObserver(revealActiveLink)
+  navigationObserver.observe(navigation.value)
+})
+onBeforeUnmount(() => navigationObserver.disconnect())
+
 watch(
   () => route.path,
-  async () => {
-    await nextTick()
+  () => {
     main.value?.focus({ preventScroll: true })
+    revealActiveLink()
   },
+  { flush: 'post' },
 )
 </script>
 
@@ -19,7 +38,7 @@ watch(
       <RouterLink to="/" class="brand" aria-label="RuneLite Hub Stats home">
         <span class="brand-name">RuneLite</span><span class="brand-description">Hub Stats</span>
       </RouterLink>
-      <nav aria-label="Main navigation">
+      <nav ref="navigation" aria-label="Main navigation">
         <RouterLink to="/" exact-active-class="is-active" active-class="">Overview</RouterLink>
         <RouterLink
           to="/plugins"
@@ -52,7 +71,7 @@ watch(
         href="https://github.com/runelite/plugin-hub"
         target="_blank"
         rel="noreferrer"
-        >Plugin Hub ↗</a
+        >Hub repository ↗</a
       >
     </div>
   </header>

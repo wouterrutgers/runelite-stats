@@ -708,6 +708,18 @@ nav a.is-active {
   font-size: 0.8125rem;
   white-space: nowrap;
 }
+.directory .table-toolbar {
+  flex-wrap: wrap;
+}
+.directory .search-field {
+  flex-basis: 11rem;
+}
+.directory .empty-inline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
 .search-field {
   display: flex;
   align-items: center;
@@ -1075,7 +1087,16 @@ tbody th {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 20px;
-  margin-bottom: 20px;
+}
+.ranking-description {
+  margin: 10px 0 20px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.available-comparisons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .tab-control {
   display: flex;
@@ -1098,10 +1119,10 @@ tbody th {
   color: var(--text);
 }
 .methodology {
-  max-width: 850px;
   padding-top: 30px;
 }
 .methodology p {
+  max-width: 70ch;
   margin-top: 12px;
   color: var(--muted);
   font-size: 0.875rem;
@@ -1338,6 +1359,7 @@ tbody th {
     gap: 15px;
   }
   nav a {
+    flex-shrink: 0;
     font-size: 0.75rem;
     padding: 13px 0;
     margin: 0;
@@ -1389,7 +1411,23 @@ tbody th {
     font-size: 0.75rem;
   }
   .history-note a {
-    margin: 0;
+    display: inline-block;
+    margin: 0 8px 0 0;
+  }
+  .overview-highlights {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    reading-flow: flex-visual;
+  }
+  .overview-highlights .dashboard-grid {
+    display: contents;
+  }
+  .overview-popular {
+    order: -1;
+  }
+  .overview-summary {
+    margin-bottom: 0;
   }
   .overview-trend {
     padding-inline: 12px;

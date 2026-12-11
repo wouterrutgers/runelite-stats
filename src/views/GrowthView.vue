@@ -16,19 +16,26 @@ const tabs = [
   { key: 'decline', label: 'Biggest decline' },
   { key: 'new', label: 'New & rising' },
 ]
-function changeRanking(values) {
-  return router.replace({
-    query: { ...route.query, ...values, page: undefined, sort: undefined, order: undefined },
-  })
+function rankingLocation(period, ranking) {
+  return {
+    query: {
+      ...route.query,
+      period: period === '7d' ? undefined : period,
+      ranking: ranking === 'biggest' ? undefined : ranking,
+      page: undefined,
+      sort: undefined,
+      order: undefined,
+    },
+  }
 }
 const period = computed({
   get: () => (periods.includes(route.query.period) ? route.query.period : '7d'),
-  set: (value) => changeRanking({ period: value === '7d' ? undefined : value }),
+  set: (value) => router.replace(rankingLocation(value, ranking.value)),
 })
 const ranking = computed({
   get: () =>
     tabs.some((tab) => tab.key === route.query.ranking) ? route.query.ranking : 'biggest',
-  set: (value) => changeRanking({ ranking: value === 'biggest' ? undefined : value }),
+  set: (value) => router.replace(rankingLocation(period.value, value)),
 })
 const ranked = computed(() => {
   if (!data.value) return []
@@ -41,6 +48,9 @@ const comparisonAvailable = computed(
   () =>
     ranking.value === 'new' ||
     data.value?.[0].some((plugin) => plugin.growth[period.value].comparedAt),
+)
+const periodsWithResults = computed(() =>
+  periods.filter((option) => data.value[1].periods[option][ranking.value].length > 0),
 )
 </script>
 <template>
@@ -70,41 +80,63 @@ const comparisonAvailable = computed(
             label="Comparison period"
           />
         </div>
+        <p class="ranking-description">
+          <template v-if="ranking === 'fastest'">
+            Growth is the percentage increase in active installs. Plugins need at least
+            {{ data[1].thresholds.percentageCurrent }} active installs now and
+            {{ data[1].thresholds.percentageBaseline }} at the start of the period.
+          </template>
+          <template v-else-if="ranking === 'new'">
+            Plugins released in the last
+            {{ data[1].thresholds.newDays }} days with at least
+            {{ data[1].thresholds.newInstalls }} active installs qualify. The most installed appear
+            first by default.
+          </template>
+          <template v-else-if="ranking === 'decline'">
+            Decline is the number of active installs lost during the period.
+          </template>
+          <template v-else
+            >Growth is the number of active installs gained during the period.</template
+          >
+        </p>
         <section class="panel table-panel">
           <PluginTable
             v-if="comparisonAvailable"
             :plugins="ranked"
             :period="ranking === 'new' ? '' : period"
-            :rank-by-percentage="ranking === 'fastest'"
+            :ranking="ranking"
             default-sort="rank"
           />
           <div v-else class="data-state" role="status">
-            <h2>No matching install observation</h2>
+            <h2>No {{ period }} comparison available</h2>
             <p>
-              No historical observation is available for this comparison. Install history starts
-              {{ date(data[1].historyStartedAt) }}. Try another period.
+              No install count was recorded for the start of this period.
+              <template v-if="data[1].historyStartedAt"
+                >Install history starts {{ date(data[1].historyStartedAt) }}.</template
+              >
             </p>
+            <div v-if="periodsWithResults.length" class="available-comparisons">
+              <RouterLink
+                v-for="option in periodsWithResults"
+                :key="option"
+                :to="rankingLocation(option, ranking)"
+                class="button"
+                replace
+                >View {{ option }} ranking</RouterLink
+              >
+            </div>
           </div>
         </section>
         <section class="methodology">
-          <h2>How these rankings work</h2>
+          <h2>How comparisons work</h2>
           <p>
-            Biggest growth and decline rank by the absolute change in active installs. Fastest
-            growing ranks by percentage increase and requires at least
-            {{ data[1].thresholds.percentageCurrent }} current installs and
-            {{ data[1].thresholds.percentageBaseline }} baseline installs.
+            The 24h comparison uses the matching six hour UTC collection slot. Longer periods use
+            the matching UTC day. Each comparison uses the last valid observation at or before the
+            target time, with five minutes of leeway for collection timing.
           </p>
           <p>
-            The 24h comparison uses the matching six hour UTC collection slot, and longer periods
-            use the matching UTC day. Comparisons use the last valid observation at or before the
-            selected time, allowing up to five minutes of variation in collection timing. A new
-            plugin or a zero baseline is labelled New. Older plugins without a matching observation
-            remain unranked.
-          </p>
-          <p>
-            New &amp; rising shows plugins published in the last
-            {{ data[1].thresholds.newDays }} days with at least
-            {{ data[1].thresholds.newInstalls }} installs, ranked by current installs.
+            New plugins and plugins that grew from zero installs are labelled New. Older plugins
+            without a matching observation remain unranked.
           </p>
         </section></template
       ></DataState

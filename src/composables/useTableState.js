@@ -23,8 +23,7 @@ export function useTableState(defaultSort, sortKeys) {
     return Number.isSafeInteger(value) && value > 0 ? value : 1
   })
 
-  function sortBy(key) {
-    const descendingOrder = sort.value === key ? !descending.value : key !== 'name'
+  function sortBy(key, descendingOrder = sort.value === key ? !descending.value : key !== 'name') {
     return updateQuery({
       sort: key === defaultSort ? undefined : key,
       order: descendingOrder ? undefined : 'asc',
