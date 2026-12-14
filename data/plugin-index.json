@@ -3590,5 +3590,9 @@
   "smithing-filter",
   "colosseum-tracker",
   "cox-points-estimator",
-  "thrall-prayer-alerts"
+  "thrall-prayer-alerts",
+  "flip-assistant",
+  "mob-strategy",
+  "now-playing",
+  "rebuild-mode"
 ]
