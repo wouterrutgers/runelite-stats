@@ -3627,5 +3627,6 @@
   "lowest-common-ping",
   "afk-optimizer",
   "ground-loot-radar",
-  "runecraft-companion"
+  "runecraft-companion",
+  "skill-interface-tooltips"
 ]
