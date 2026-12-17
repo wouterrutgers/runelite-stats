@@ -3624,5 +3624,8 @@
   "bank-value-sorter",
   "clan-web-companion",
   "fletching-set-counter",
-  "lowest-common-ping"
+  "lowest-common-ping",
+  "afk-optimizer",
+  "ground-loot-radar",
+  "runecraft-companion"
 ]
