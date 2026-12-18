@@ -3635,5 +3635,10 @@
   "knightmovement",
   "slayer-route",
   "luck-vs-skill",
-  "space-closes-bank"
+  "space-closes-bank",
+  "golden-tench-log",
+  "kill-xp-drop",
+  "raid-loot-announcer",
+  "terrain-npc-markers",
+  "tidy-tabs"
 ]
