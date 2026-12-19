@@ -3640,5 +3640,10 @@
   "kill-xp-drop",
   "raid-loot-announcer",
   "terrain-npc-markers",
-  "tidy-tabs"
+  "tidy-tabs",
+  "equipped-weight",
+  "gearprint",
+  "quick-withdraw",
+  "random-maxing",
+  "smooth-turning-circles"
 ]
