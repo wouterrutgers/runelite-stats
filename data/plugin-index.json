@@ -3654,5 +3654,7 @@
   "boss-task-roller",
   "hide-combat-xp-drops",
   "pet-parade",
-  "slayer-task-planner"
+  "slayer-task-planner",
+  "center-resizable-mode",
+  "xp-time-cost-planner"
 ]
