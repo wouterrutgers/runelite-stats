@@ -3678,5 +3678,9 @@
   "item-uses",
   "freeform-bank",
   "ground-marker-presets",
-  "highlighter"
+  "highlighter",
+  "bank-skilling-recipes",
+  "bloodwood-sound-throttler",
+  "osrs-runelite-ge-offer-api",
+  "pouch-guard"
 ]
