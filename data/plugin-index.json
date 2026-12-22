@@ -3686,5 +3686,8 @@
   "alchemy-timer",
   "bunny-ticks",
   "reframe",
-  "dog-swapper"
+  "dog-swapper",
+  "poh-api",
+  "quick-prayer-overlay",
+  "super-ignore"
 ]
