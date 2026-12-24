@@ -3706,5 +3706,8 @@
   "clan-lfg",
   "clan-sync-loot-tracker",
   "gp-per-xp",
-  "wilderness-risk"
+  "wilderness-risk",
+  "hallowed-helper",
+  "plebcity",
+  "seed-allocator"
 ]
