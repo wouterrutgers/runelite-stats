@@ -3709,5 +3709,8 @@
   "wilderness-risk",
   "hallowed-helper",
   "plebcity",
-  "seed-allocator"
+  "seed-allocator",
+  "guide-price-shift-all",
+  "pernix-transmog",
+  "smart-bank-loadouts"
 ]
